@@ -335,8 +335,6 @@ cat >> "$HOME/.zshrc" << 'EOF'
 
 # Historique optimisé
 setopt HIST_REDUCE_BLANKS        # Supprime les espaces superflus
-setopt HIST_SAVE_NO_DUPS         # Pas de doublons à la sauvegarde
-setopt HIST_IGNORE_ALL_DUPS      # Supprime les anciens doublons
 
 # Navigation améliorée
 setopt PUSHD_SILENT              # Pas d'affichage automatique de la pile
