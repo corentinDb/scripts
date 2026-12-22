@@ -52,10 +52,20 @@ header() {
     echo ""
 }
 
+# Exécute une commande avec les droits root (directement si root, sinon via sudo)
+as_root() {
+    if [ "$EUID" -eq 0 ]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
 # =============================================================================
 # VÉRIFICATIONS PRÉLIMINAIRES COMMUNES
 # =============================================================================
 
+# Pour les scripts réservés à un utilisateur normal avec sudo
 common_preflight_checks() {
     # Vérifier qu'on n'est pas root
     if [ "$EUID" -eq 0 ]; then
@@ -69,4 +79,17 @@ common_preflight_checks() {
 
     info "Mise à jour de la liste des paquets..."
     sudo apt update || error_exit "La mise à jour des paquets a échoué"
+}
+
+# Pour les scripts utilisables par root ou par un utilisateur avec sudo
+root_or_sudo_preflight_checks() {
+    # "su" sans "-" laisse les répertoires sbin hors du PATH
+    export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
+
+    if [ "$EUID" -ne 0 ] && ! command -v sudo &> /dev/null; then
+        error_exit "sudo n'est pas installé. Lancez ce script en root ou installez sudo."
+    fi
+
+    info "Mise à jour de la liste des paquets..."
+    as_root apt-get update || error_exit "La mise à jour des paquets a échoué"
 }
