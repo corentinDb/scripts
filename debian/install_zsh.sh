@@ -50,11 +50,12 @@ PACKAGES=(
     xsel
 )
 
-# Dépendances du script et de l'alias fz (commande "file")
+# Dépendances du script, de l'alias fz ("file") et des pages man ("man-db")
 DEPENDENCIES=(
     curl
     ca-certificates
     file
+    man-db
 )
 
 OMZ_REPO="https://github.com/ohmyzsh/ohmyzsh.git"
@@ -99,8 +100,18 @@ generate_locale() {
 install_fzf() {
     header "Installation de fzf $FZF_VERSION"
 
-    if [ -x /usr/local/bin/fzf ] && [ -x /usr/local/bin/fzf-preview.sh ] \
-        && [ "$(/usr/local/bin/fzf --version | cut -d' ' -f1)" = "$FZF_VERSION" ]; then
+    local bin_dir="/usr/local/bin"
+    local man_dir="/usr/local/share/man/man1"
+    # Fichiers du dépôt absents de l'archive de la release
+    local scripts=(fzf-preview.sh fzf-tmux)
+    local man_pages=(fzf.1 fzf-tmux.1)
+
+    # Rien à faire si la bonne version et tous les fichiers sont présents
+    local file missing=false
+    for file in "$bin_dir/fzf" "${scripts[@]/#/$bin_dir/}" "${man_pages[@]/#/$man_dir/}"; do
+        [ -f "$file" ] || missing=true
+    done
+    if [ "$missing" = false ] && [ "$("$bin_dir/fzf" --version | cut -d' ' -f1)" = "$FZF_VERSION" ]; then
         success "fzf $FZF_VERSION est déjà installé"
         return
     fi
@@ -128,14 +139,28 @@ install_fzf() {
     tar -xzf "$TEMP_DIR/$archive" -C "$TEMP_DIR" fzf \
         || error_exit "Extraction de fzf impossible"
 
-    # Script de prévisualisation (absent de l'archive)
-    curl -fsSL "https://raw.githubusercontent.com/junegunn/fzf/v${FZF_VERSION}/bin/fzf-preview.sh" \
-        -o "$TEMP_DIR/fzf-preview.sh" || error_exit "Téléchargement de fzf-preview.sh impossible"
+    # Scripts (dossier bin/) et pages man (dossier man/man1/) à la même version
+    local raw="https://raw.githubusercontent.com/junegunn/fzf/v${FZF_VERSION}"
+    for file in "${scripts[@]}"; do
+        curl -fsSL "$raw/bin/$file" -o "$TEMP_DIR/$file" \
+            || error_exit "Téléchargement de $file impossible"
+    done
+    for file in "${man_pages[@]}"; do
+        curl -fsSL "$raw/man/man1/$file" -o "$TEMP_DIR/$file" \
+            || error_exit "Téléchargement de $file impossible"
+    done
 
-    as_root install -m 755 "$TEMP_DIR/fzf" "$TEMP_DIR/fzf-preview.sh" /usr/local/bin/ \
-        || error_exit "Installation de fzf impossible"
+    as_root install -d -m 755 "$man_dir" || error_exit "Création de $man_dir impossible"
+    for file in fzf "${scripts[@]}"; do
+        as_root install -m 755 "$TEMP_DIR/$file" "$bin_dir/" \
+            || error_exit "Installation de $file impossible"
+    done
+    for file in "${man_pages[@]}"; do
+        as_root install -m 644 "$TEMP_DIR/$file" "$man_dir/" \
+            || error_exit "Installation de $file impossible"
+    done
 
-    success "fzf $FZF_VERSION installé dans /usr/local/bin"
+    success "fzf $FZF_VERSION, fzf-tmux et les pages man installés"
 }
 
 # Clone un dépôt, ou le met à jour s'il est déjà cloné
@@ -178,14 +203,14 @@ write_zshrc() {
 # sbin last: highlighting and completion of commands run through sudo.
 export PATH="$PATH:/usr/local/sbin:/usr/sbin"
 export LESS="-R -M -i"
-export HISTSIZE="50000"
+export HISTSIZE="10000"
 export LANGUAGE="@PREF_LANG@"
 export EDITOR="vim"
 export FZF_ALT_C_OPTS="--preview 'tree -C {}'"
 export HIST_STAMPS="yyyy-mm-dd"
 export LANG="@PREF_LANG@"
 export FZF_CTRL_R_OPTS="--bind 'ctrl-y:execute-silent(echo -n {2..} | xsel --clipboard)+abort' --color header:italic --header 'Press CTRL-Y to copy command into clipboard'"
-export SAVEHIST="50000"
+export SAVEHIST="10000"
 export ZSH="$HOME/.oh-my-zsh"
 export ZSH_COMPDUMP="$ZSH/cache/.zcompdump-$HOST"
 export FZF_CTRL_T_OPTS="--preview 'batcat -n --color=always {}' --bind 'ctrl-/:change-preview-window(down|hidden|)'"
