@@ -201,7 +201,7 @@ write_zshrc() {
 
 # ===== Environment (before Oh My Zsh) =====
 # sbin last: highlighting and completion of commands run through sudo.
-export PATH="$PATH:/usr/local/sbin:/usr/sbin"
+export PATH="$PATH:$HOME/bin:$HOME/.local/bin"
 export LESS="-R -M -i"
 export HISTSIZE="10000"
 export LANGUAGE="@PREF_LANG@"
